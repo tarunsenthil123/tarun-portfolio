@@ -1,4 +1,4 @@
-// The hero's laptop, drawn as ~28k points in WebGL. Scrolling breaks it apart
+// The hero's laptop, drawn as roughly 100k points in WebGL. Scrolling breaks it apart
 // from the right edge, and the points stream off toward the page edges and fade out.
 (() => {
   const canvas = document.getElementById('field');
@@ -45,8 +45,8 @@
   };
 
   // Base: top surface, edges, sides.
-  for (let i = 0; i < 3200; i++) add(lerp(-HALF_W, HALF_W, rand()), 0, lerp(-HALF_D, HALF_D, rand()), CHASSIS);
-  for (let i = 0; i < 2600; i++) {
+  for (let i = 0; i < 9000; i++) add(lerp(-HALF_W, HALF_W, rand()), 0, lerp(-HALF_D, HALF_D, rand()), CHASSIS);
+  for (let i = 0; i < 7000; i++) {
     const [x, z] = onRect(-HALF_W, HALF_W, -HALF_D, HALF_D);
     add(x, rand() < 0.5 ? 0 : -THICK * rand(), z, CHASSIS);
   }
@@ -60,7 +60,7 @@
       if (r === ROWS - 1 && c > 4 && c < 10) continue;
       const x0 = KX0 + c * kw + GAP / 2, x1 = x0 + kw - GAP;
       const z0 = KZ0 + r * kd + GAP / 2, z1 = z0 + kd - GAP;
-      for (let i = 0; i < 80; i++) {
+      for (let i = 0; i < 190; i++) {
         if (rand() < 0.6) { const [x, z] = onRect(x0, x1, z0, z1); add(x, 0.012, z, KEYS); }
         else add(lerp(x0, x1, rand()), 0.012, lerp(z0, z1, rand()), KEYS);
       }
@@ -69,23 +69,23 @@
   {
     const x0 = KX0 + 4 * kw + GAP / 2, x1 = KX0 + 10 * kw - GAP / 2;
     const z0 = KZ0 + 4 * kd + GAP / 2, z1 = KZ1 - GAP / 2;
-    for (let i = 0; i < 420; i++) {
+    for (let i = 0; i < 1000; i++) {
       if (rand() < 0.6) { const [x, z] = onRect(x0, x1, z0, z1); add(x, 0.012, z, KEYS); }
       else add(lerp(x0, x1, rand()), 0.012, lerp(z0, z1, rand()), KEYS);
     }
   }
   // Trackpad outline.
-  for (let i = 0; i < 520; i++) { const [x, z] = onRect(-0.3, 0.3, 0.2, 0.6); add(x, 0.004, z, CHASSIS); }
+  for (let i = 0; i < 1500; i++) { const [x, z] = onRect(-0.3, 0.3, 0.2, 0.6); add(x, 0.004, z, CHASSIS); }
 
   // Lid: outer edge, bezel line, dim panel.
-  for (let i = 0; i < 2600; i++) { const [u, v] = onRect(-HALF_W, HALF_W, 0, LID_H); lid(u, v, LID); }
+  for (let i = 0; i < 7000; i++) { const [u, v] = onRect(-HALF_W, HALF_W, 0, LID_H); lid(u, v, LID); }
   const PU = 0.93, PV0 = 0.07, PV1 = LID_H - 0.07;
-  for (let i = 0; i < 1400; i++) { const [u, v] = onRect(-PU, PU, PV0, PV1); lid(u, v, LID); }
-  for (let i = 0; i < 4200; i++) lid(lerp(-PU, PU, rand()), lerp(PV0, PV1, rand()), PANEL);
+  for (let i = 0; i < 3600; i++) { const [u, v] = onRect(-PU, PU, PV0, PV1); lid(u, v, LID); }
+  for (let i = 0; i < 8000; i++) lid(lerp(-PU, PU, rand()), lerp(PV0, PV1, rand()), PANEL);
 
   // On screen: the hero's code card, set in points. Strings are green, as on the card.
   {
-    const W = 480, H = 300, SIZE = 18, LINE = 27, PAD = 18;
+    const W = 960, H = 600, SIZE = 36, LINE = 54, PAD = 36; // double the density of the old 480-wide sheet
     const c2 = document.createElement('canvas');
     c2.width = W; c2.height = H;
     const ctx = c2.getContext('2d', { willReadFrequently: true });
@@ -116,7 +116,7 @@
       for (let x = 0; x < W; x++) {
         const i = (y * W + x) * 4;
         const r = px[i], g = px[i + 1];
-        if (Math.max(r, g) < 140 || rand() > 0.62) continue;
+        if (Math.max(r, g) < 150 || rand() > 0.55) continue;
         const u = lerp(-PU, PU, (x + rand()) / W);
         const v = lerp(PV1, PV0, (y + rand()) / H);
         lid(u, v, g > r ? SIGNAL : TEXT);
@@ -157,7 +157,7 @@
     attribute vec3 aRnd;
     attribute float aKind;
     uniform vec2 uRes, uAnchor, uTilt;
-    uniform vec3 uTrail[8]; // recent pointer positions: x, y, strength
+    uniform vec3 uTrail[12]; // recent strikes: x, y, strength
     uniform float uScale, uP, uTime, uDpr;
     varying vec4 vColor;
 
@@ -197,26 +197,27 @@
       // its own way, and the wake behind the cursor heals as it fades.
       float hit = 0.0;
       vec2 away = vec2(0.0);
-      for (int i = 0; i < 8; i++) {
+      for (int i = 0; i < 12; i++) {
         vec2 d = px - uTrail[i].xy;
-        float w = uTrail[i].z * exp(-dot(d, d) / 7000.0);
+        // A harder strike also reaches further.
+        float w = uTrail[i].z * exp(-dot(d, d) / (2500.0 + 8000.0 * uTrail[i].z));
         hit += w;
         away += normalize(d + 0.001) * w;
       }
-      hit = min(hit, 1.6);
+      hit = min(hit, 2.4);
       float a2 = aRnd.z * 6.283;
-      px += (vec2(cos(a2), sin(a2)) * (40.0 + 150.0 * aRnd.x) + flow * 50.0) * hit + away * 45.0;
+      px += (vec2(cos(a2), sin(a2)) * (90.0 + 340.0 * aRnd.x * aRnd.x) + flow * 70.0) * hit + away * 95.0;
 
       gl_Position = vec4((px / uRes * 2.0 - 1.0) * vec2(1.0, -1.0), 0.0, 1.0);
 
       // The site's own greens: outline and strings bright, keys mid, body muted, code in the text white.
       vec3 bright = vec3(0.29, 0.87, 0.50), mid = vec3(0.13, 0.77, 0.37), muted = vec3(0.60, 0.65, 0.61), white = vec3(0.95, 0.96, 0.95);
       vec3 color = aKind < 0.5 ? muted : aKind < 1.5 ? mid : aKind < 2.5 ? bright : aKind < 3.5 ? mid : aKind < 4.5 ? bright : white;
-      float base = aKind < 0.5 ? 0.5 : aKind < 1.5 ? 0.6 : aKind < 2.5 ? 0.85 : aKind < 3.5 ? 0.12 : 0.95;
+      float base = aKind < 0.5 ? 0.36 : aKind < 1.5 ? 0.48 : aKind < 2.5 ? 0.7 : aKind < 3.5 ? 0.1 : 0.8;
       // Gone by the time the break-up finishes: nothing is left behind the page.
       float alpha = base * (1.0 - smoothstep(0.3, 0.95, t)) * (1.0 - 0.45 * min(hit, 1.0));
       vColor = vec4(color * alpha, alpha);
-      float size = aKind > 3.5 ? 1.15 : 1.25;
+      float size = aKind > 3.5 ? 1.0 : 1.05;
       gl_PointSize = uDpr * mix(size * f, 1.2, t) * (1.0 + 0.5 * min(hit, 1.0)) * (0.8 + 0.5 * aRnd.x);
     }`;
   const FRAG = `
@@ -283,9 +284,10 @@
 
   // Scroll and pointer are both eased, so the points lag and catch up like something in water.
   const mouse = { x: 0, y: 0, moved: false, tx: 0, ty: 0, sx: 0, sy: 0 };
-  const TRAIL = 8;
+  const TRAIL = 12;
   const trail = new Float32Array(TRAIL * 3);
-  let head = 0;
+  const heal = new Float32Array(TRAIL).fill(3);   // per strike: how fast it fades, 1/s
+  const prev = { x: 0, y: 0, sx: 0, sy: 0, speed: 0, seen: false };
   if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
     window.addEventListener('pointermove', (e) => {
       mouse.x = e.clientX; mouse.y = e.clientY; mouse.moved = true;
@@ -293,6 +295,38 @@
       mouse.ty = (e.clientY / vh - 0.5) * 0.12;
     });
   }
+
+  // The laptop's outline on screen: its eight corners, projected the way the
+  // shader projects them. The pointer only breaks things once it is inside.
+  const CORNERS = [];
+  for (const x of [-HALF_W, HALF_W]) {
+    CORNERS.push([x, 0, HALF_D], [x, 0, -HALF_D], [x, -THICK, HALF_D]);
+    CORNERS.push([x, LID_H * Math.cos(LEAN), -HALF_D - LID_H * Math.sin(LEAN)]);
+  }
+  const touchesLaptop = (mx, my, ax, ay, scale) => {
+    const yaw = -0.5 + mouse.sx, pitch = 0.36 + mouse.sy;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw), cx = Math.cos(pitch), sx = Math.sin(pitch);
+    const pts = CORNERS.map(([x, y0, z]) => {
+      const y = y0 - 0.42;
+      const x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
+      const y2 = y * cx - z1 * sx, z2 = y * sx + z1 * cx;
+      const f = 4 / (4 - z2);
+      return [ax + x1 * scale * f, ay - y2 * scale * f];
+    }).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const half = (list) => {
+      const h = [];
+      for (const q of list) {
+        while (h.length > 1 && cross(h[h.length - 2], h[h.length - 1], q) <= 0) h.pop();
+        h.push(q);
+      }
+      h.pop();
+      return h;
+    };
+    const hull = half(pts).concat(half(pts.slice().reverse()));
+    const m = [mx, my];
+    return hull.every((q, i) => cross(q, hull[(i + 1) % hull.length], m) >= 0);
+  };
 
   let eased = -1, last = 0;
   const frame = (now) => {
@@ -308,12 +342,29 @@
 
     mouse.sx += (mouse.tx - mouse.sx) * 0.05;
     mouse.sy += (mouse.ty - mouse.sy) * 0.05;
-    // Drop a fresh break point where the pointer is; older ones fade over about a second.
-    for (let i = 0; i < TRAIL; i++) trail[i * 3 + 2] *= Math.exp(-dt * 2.6);
-    if (mouse.moved) {
-      mouse.moved = false;
-      head = (head + 1) % TRAIL;
-      trail[head * 3] = mouse.x; trail[head * 3 + 1] = mouse.y; trail[head * 3 + 2] = 1;
+    // Pointer speed this frame, in px per ms, smoothed a little.
+    const scale = Math.min(r.width / 2.5, r.height / 2.0);
+    const moved = mouse.moved;
+    mouse.moved = false;
+    if (moved && !prev.seen) { prev.x = mouse.x; prev.y = mouse.y; prev.seen = true; }
+    const travelled = Math.hypot(mouse.x - prev.x, mouse.y - prev.y);
+    prev.speed += (travelled / Math.max(dt * 1000, 1) - prev.speed) * 0.5;
+    prev.x = mouse.x; prev.y = mouse.y;
+
+    // Every strike fades at its own rate: light touches heal fast, hard hits linger.
+    for (let i = 0; i < TRAIL; i++) trail[i * 3 + 2] *= Math.exp(-dt * heal[i]);
+
+    // A new strike every ~14px of travel across the laptop. Speed sets both how
+    // much it destroys and how long that takes to recover.
+    if (moved && Math.hypot(mouse.x - prev.sx, mouse.y - prev.sy) > 14
+        && touchesLaptop(mouse.x, mouse.y, r.left + r.width / 2, centerY, scale)) {
+      prev.sx = mouse.x; prev.sy = mouse.y;
+      const force = Math.min(1, prev.speed / 2.2);       // 0 = crawling, 1 = a fast swipe
+      let slot = 0;
+      for (let i = 1; i < TRAIL; i++) if (trail[i * 3 + 2] < trail[slot * 3 + 2]) slot = i;
+      trail[slot * 3] = mouse.x; trail[slot * 3 + 1] = mouse.y;
+      trail[slot * 3 + 2] = 0.1 + 1.9 * force * force + 0.25 * force;
+      heal[slot] = 5 - 4.3 * force;                      // ~0.5s to recover when slow, ~3s when fast
     }
 
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -321,7 +372,7 @@
     gl.uniform2f(U.uAnchor, r.left + r.width / 2, centerY);
     gl.uniform3fv(U.uTrail, trail);
     gl.uniform2f(U.uTilt, mouse.sx, mouse.sy);
-    gl.uniform1f(U.uScale, Math.min(r.width / 2.5, r.height / 2.0));
+    gl.uniform1f(U.uScale, scale);
     gl.uniform1f(U.uP, eased);
     gl.uniform1f(U.uTime, now / 1000);
     gl.uniform1f(U.uDpr, dpr);
