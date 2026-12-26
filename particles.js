@@ -1,4 +1,4 @@
-// The hero's laptop, drawn as roughly 100k points in WebGL. Scrolling breaks it apart
+// The hero's laptop, drawn as about 300k points in WebGL (66k on phones). Scrolling breaks it apart
 // from the right edge, and the points stream off toward the page edges and fade out.
 (() => {
   const canvas = document.getElementById('field');
@@ -24,6 +24,8 @@
 
   // ---- Model -------------------------------------------------------------
   // Units: the base is 2 wide (x), 1.36 deep (z, + toward the viewer), top at y = 0.
+  // About 300k points on a desktop; phones get the lighter ~66k build.
+  const D = window.innerWidth < 900 ? 1 : 4.5;
   const CHASSIS = 0, KEYS = 1, LID = 2, PANEL = 3, SIGNAL = 4, TEXT = 5;
   const pos = [], kind = [];
   const add = (x, y, z, k) => { pos.push(x, y, z); kind.push(k); };
@@ -45,8 +47,8 @@
   };
 
   // Base: top surface, edges, sides.
-  for (let i = 0; i < 9000; i++) add(lerp(-HALF_W, HALF_W, rand()), 0, lerp(-HALF_D, HALF_D, rand()), CHASSIS);
-  for (let i = 0; i < 7000; i++) {
+  for (let i = 0; i < 9000 * D; i++) add(lerp(-HALF_W, HALF_W, rand()), 0, lerp(-HALF_D, HALF_D, rand()), CHASSIS);
+  for (let i = 0; i < 7000 * D; i++) {
     const [x, z] = onRect(-HALF_W, HALF_W, -HALF_D, HALF_D);
     add(x, rand() < 0.5 ? 0 : -THICK * rand(), z, CHASSIS);
   }
@@ -60,7 +62,7 @@
       if (r === ROWS - 1 && c > 4 && c < 10) continue;
       const x0 = KX0 + c * kw + GAP / 2, x1 = x0 + kw - GAP;
       const z0 = KZ0 + r * kd + GAP / 2, z1 = z0 + kd - GAP;
-      for (let i = 0; i < 190; i++) {
+      for (let i = 0; i < 190 * D; i++) {
         if (rand() < 0.6) { const [x, z] = onRect(x0, x1, z0, z1); add(x, 0.012, z, KEYS); }
         else add(lerp(x0, x1, rand()), 0.012, lerp(z0, z1, rand()), KEYS);
       }
@@ -69,19 +71,19 @@
   {
     const x0 = KX0 + 4 * kw + GAP / 2, x1 = KX0 + 10 * kw - GAP / 2;
     const z0 = KZ0 + 4 * kd + GAP / 2, z1 = KZ1 - GAP / 2;
-    for (let i = 0; i < 1000; i++) {
+    for (let i = 0; i < 1000 * D; i++) {
       if (rand() < 0.6) { const [x, z] = onRect(x0, x1, z0, z1); add(x, 0.012, z, KEYS); }
       else add(lerp(x0, x1, rand()), 0.012, lerp(z0, z1, rand()), KEYS);
     }
   }
   // Trackpad outline.
-  for (let i = 0; i < 1500; i++) { const [x, z] = onRect(-0.3, 0.3, 0.2, 0.6); add(x, 0.004, z, CHASSIS); }
+  for (let i = 0; i < 1500 * D; i++) { const [x, z] = onRect(-0.3, 0.3, 0.2, 0.6); add(x, 0.004, z, CHASSIS); }
 
   // Lid: outer edge, bezel line, dim panel.
-  for (let i = 0; i < 7000; i++) { const [u, v] = onRect(-HALF_W, HALF_W, 0, LID_H); lid(u, v, LID); }
+  for (let i = 0; i < 7000 * D; i++) { const [u, v] = onRect(-HALF_W, HALF_W, 0, LID_H); lid(u, v, LID); }
   const PU = 0.93, PV0 = 0.07, PV1 = LID_H - 0.07;
-  for (let i = 0; i < 3600; i++) { const [u, v] = onRect(-PU, PU, PV0, PV1); lid(u, v, LID); }
-  for (let i = 0; i < 8000; i++) lid(lerp(-PU, PU, rand()), lerp(PV0, PV1, rand()), PANEL);
+  for (let i = 0; i < 3600 * D; i++) { const [u, v] = onRect(-PU, PU, PV0, PV1); lid(u, v, LID); }
+  for (let i = 0; i < 8000 * D; i++) lid(lerp(-PU, PU, rand()), lerp(PV0, PV1, rand()), PANEL);
 
   // On screen: the hero's code card, set in points. Strings are green, as on the card.
   {
@@ -116,10 +118,11 @@
       for (let x = 0; x < W; x++) {
         const i = (y * W + x) * 4;
         const r = px[i], g = px[i + 1];
-        if (Math.max(r, g) < 150 || rand() > 0.55) continue;
-        const u = lerp(-PU, PU, (x + rand()) / W);
-        const v = lerp(PV1, PV0, (y + rand()) / H);
-        lid(u, v, g > r ? SIGNAL : TEXT);
+        if (Math.max(r, g) < 150) continue;
+        for (let k = 0; k < D; k++) {
+          if (rand() > 0.55 * Math.min(1, D - k)) continue;
+          lid(lerp(-PU, PU, (x + rand()) / W), lerp(PV1, PV0, (y + rand()) / H), g > r ? SIGNAL : TEXT);
+        }
       }
     }
   }
@@ -135,6 +138,7 @@
     [TEXT]: [0.3, 0.955, 0.1, 0.02, -0.04],
   };
   const count = kind.length;
+  canvas.dataset.points = count;
   const end = new Float32Array(count * 2);
   const rnd = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
@@ -158,7 +162,7 @@
     attribute float aKind;
     uniform vec2 uRes, uAnchor, uTilt;
     uniform vec3 uTrail[12]; // recent strikes: x, y, strength
-    uniform float uScale, uP, uTime, uDpr;
+    uniform float uScale, uP, uTime, uDpr, uGain;
     varying vec4 vColor;
 
     // A slow, smooth current. Neighbouring points get nearly the same push,
@@ -215,9 +219,9 @@
       vec3 color = aKind < 0.5 ? muted : aKind < 1.5 ? mid : aKind < 2.5 ? bright : aKind < 3.5 ? mid : aKind < 4.5 ? bright : white;
       float base = aKind < 0.5 ? 0.36 : aKind < 1.5 ? 0.48 : aKind < 2.5 ? 0.7 : aKind < 3.5 ? 0.1 : 0.8;
       // Gone by the time the break-up finishes: nothing is left behind the page.
-      float alpha = base * (1.0 - smoothstep(0.3, 0.95, t)) * (1.0 - 0.45 * min(hit, 1.0));
+      float alpha = base * uGain * (1.0 - smoothstep(0.3, 0.95, t)) * (1.0 - 0.45 * min(hit, 1.0));
       vColor = vec4(color * alpha, alpha);
-      float size = aKind > 3.5 ? 1.0 : 1.05;
+      float size = (aKind > 3.5 ? 1.0 : 1.05) * mix(1.0, 0.82, step(2.0, 1.0 / uGain));
       gl_PointSize = uDpr * mix(size * f, 1.2, t) * (1.0 + 0.5 * min(hit, 1.0)) * (0.8 + 0.5 * aRnd.x);
     }`;
   const FRAG = `
@@ -263,7 +267,7 @@
   attr('aKind', new Float32Array(kind), 1);
 
   const U = {};
-  for (const n of ['uRes', 'uAnchor', 'uTilt', 'uTrail', 'uScale', 'uP', 'uTime', 'uDpr']) U[n] = gl.getUniformLocation(prog, n);
+  for (const n of ['uRes', 'uAnchor', 'uTilt', 'uTrail', 'uScale', 'uP', 'uTime', 'uDpr', 'uGain']) U[n] = gl.getUniformLocation(prog, n);
 
   gl.disable(gl.DEPTH_TEST);
   gl.enable(gl.BLEND);
@@ -376,6 +380,7 @@
     gl.uniform1f(U.uP, eased);
     gl.uniform1f(U.uTime, now / 1000);
     gl.uniform1f(U.uDpr, dpr);
+    gl.uniform1f(U.uGain, Math.pow(1 / D, 0.6)); // more points, each one fainter
     gl.drawArrays(gl.POINTS, 0, count);
   };
   requestAnimationFrame(frame);
