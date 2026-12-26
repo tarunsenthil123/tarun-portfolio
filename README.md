@@ -2,7 +2,7 @@
 
 **Live Website:** [tarunsenthil.com](https://tarunsenthil.com)
 
-My personal portfolio showcasing my background, professional experience, technical projects, and interests in machine learning, software engineering, product, and analytics.
+My personal portfolio showcasing my background, professional experience, technical projects, and interests in AI/ML engineering, software engineering, and data engineering.
 
 I'm a Computer Engineering student at the University of Maryland, pursuing a Business minor, with experience in neurotechnology research, machine learning, and technology development.
 
